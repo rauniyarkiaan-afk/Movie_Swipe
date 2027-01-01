@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Movie Swipe — Swipe. Save. Watch.</title>
+<meta name="description" content="Pick your streaming services, swipe through movies, build your watchlist.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--glass:rgba(255,255,255,.09);--stroke:rgba(255,255,255,.18);--txt:#fff;--mut:rgba(255,255,255,.62);--acc:#0a84ff;--grn:#30d158;--red:#ff453a}
+html,body{margin:0;height:100%;overflow:hidden;background:#05060a;color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif}
+.bg{position:fixed;inset:-20%;background:radial-gradient(40% 35% at 20% 15%,rgba(10,132,255,.45),transparent 60%),radial-gradient(35% 30% at 85% 20%,rgba(191,90,242,.4),transparent 60%),radial-gradient(45% 40% at 50% 95%,rgba(255,55,95,.32),transparent 60%),#05060a;filter:blur(10px);animation:drift 18s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(3%,2%) scale(1.06)}}
+#app{position:relative;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;padding:env(safe-area-inset-top) 18px calc(env(safe-area-inset-bottom) + 14px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 2px 8px}
+.logo{font-size:24px;font-weight:800;letter-spacing:-.5px}.logo span{background:linear-gradient(90deg,#0a84ff,#bf5af2,#ff375f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gbtn{background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);color:#fff;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.gbtn:active{transform:scale(.96)}
+.screen{flex:1;display:none;flex-direction:column;min-height:0}.screen.on{display:flex}
+h1{font-size:34px;letter-spacing:-.8px;margin:18px 0 6px;line-height:1.08}
+.sub{color:var(--mut);font-size:15px;line-height:1.45;margin:0 0 18px}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:16px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:9px}
+.chip{background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(16px);border-radius:999px;padding:10px 16px;font-size:14.5px;font-weight:600;cursor:pointer;transition:.18s;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.chip.sel{background:linear-gradient(135deg,#0a84ff,#bf5af2);border-color:transparent;box-shadow:0 8px 24px rgba(10,132,255,.45)}
+.scroll{overflow-y:auto;flex:1;min-height:0;padding-bottom:10px;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.cta{margin-top:14px;background:linear-gradient(135deg,#0a84ff,#bf5af2);border:none;color:#fff;font-size:17px;font-weight:700;padding:16px;border-radius:20px;cursor:pointer;box-shadow:0 14px 34px rgba(88,86,214,.5),inset 0 1px 0 rgba(255,255,255,.4)}
+.cta:active{transform:scale(.98)}
+/* deck */
+#deck{position:relative;flex:1;min-height:0;margin:6px 0 4px;perspective:1400px}
+.card{position:absolute;inset:0;border-radius:30px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;will-change:transform;box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.35);border:1px solid rgba(255,255,255,.22)}
+.card:active{cursor:grabbing}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.8,.25,1)}
+.card.flipped .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.back{transform:rotateY(180deg);background:rgba(16,18,28,.82);backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);padding:26px 24px;display:flex;flex-direction:column;overflow-y:auto}
+.poster{position:absolute;inset:0}
+.poster .pt{position:absolute;left:24px;right:24px;top:34px;font-size:44px;font-weight:900;letter-spacing:-1.2px;line-height:1.02;text-shadow:0 6px 30px rgba(0,0,0,.45)}
+.poster .py{position:absolute;left:26px;top:calc(34px + 1.1em);opacity:0}
+.orb{position:absolute;border-radius:50%;filter:blur(2px);opacity:.75}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.12),transparent 38%,transparent 52%,rgba(0,0,0,.82))}
+.meta{position:absolute;left:0;right:0;bottom:0;padding:22px}
+.meta h2{margin:0 0 6px;font-size:31px;letter-spacing:-.7px;line-height:1.05}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24);backdrop-filter:blur(12px);padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:700}
+.pill.star{color:#ffd60a}.pill.svc{background:rgba(10,132,255,.35)}
+.tap{color:rgba(255,255,255,.75);font-size:12.5px;margin-top:12px;font-weight:600}
+.stamp{position:absolute;top:26px;padding:7px 16px;border:3.5px solid;border-radius:12px;font-size:27px;font-weight:900;letter-spacing:.06em;opacity:0;z-index:5;pointer-events:none}
+.stamp.like{left:22px;color:var(--grn);border-color:var(--grn);transform:rotate(-13deg)}
+.stamp.nope{right:22px;color:var(--red);border-color:var(--red);transform:rotate(13deg)}
+.stamp.seen{left:50%;top:auto;bottom:110px;color:#ffd60a;border-color:#ffd60a;transform:translateX(-50%) rotate(-4deg)}
+.back h2{margin:0 0 8px;font-size:29px;letter-spacing:-.6px}
+.back p{color:rgba(255,255,255,.88);font-size:16px;line-height:1.6}
+.back .where{margin-top:auto;padding-top:16px}
+.actions{display:flex;justify-content:center;gap:20px;padding:12px 0 4px}
+.abtn{width:62px;height:62px;border-radius:50%;border:1px solid var(--stroke);background:var(--glass);backdrop-filter:blur(18px);font-size:25px;cursor:pointer;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 28px rgba(0,0,0,.4);transition:.15s}
+.abtn:active{transform:scale(.9)}
+.abtn.like{width:74px;height:74px;font-size:31px;background:linear-gradient(145deg,rgba(48,209,88,.85),rgba(10,160,90,.85))}
+.hint{text-align:center;color:var(--mut);font-size:12.5px;padding-bottom:2px}
+.empty{text-align:center;padding:60px 24px;color:var(--mut)}
+.empty .big{font-size:54px;margin-bottom:12px}
+/* list */
+.item{display:flex;gap:14px;align-items:center;background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(18px);border-radius:20px;padding:12px;margin-bottom:11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.thumb{width:52px;height:72px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.item h3{margin:0 0 3px;font-size:16.5px}.item small{color:var(--mut)}
+.rm{margin-left:auto;background:none;border:none;color:var(--red);font-size:19px;cursor:pointer;padding:8px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translate(-50%,20px);background:rgba(28,30,42,.85);border:1px solid var(--stroke);backdrop-filter:blur(20px);padding:11px 20px;border-radius:999px;font-weight:700;font-size:14.5px;opacity:0;pointer-events:none;transition:.3s;z-index:50;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style></head><body>
+<div class="bg"></div>
+<div id="app">
+<header><div class="logo">Movie<span>Swipe</span></div>
+<div style="display:flex;gap:8px"><button class="gbtn" id="navPrefs">⚙️ Prefs</button><button class="gbtn" id="navList">♥ My List <span id="listCount"></span></button></div></header>
+
+<section class="screen" id="scrOnboard"><div class="scroll">
+<h1>What do you<br>stream?</h1><p class="sub">Pick your services and the genres you love. Then swipe — right to save it, left to pass, up if you've seen it. Tap any card for the full description.</p>
+<div class="lbl">Streaming services</div><div class="chips" id="svcChips"></div>
+<div class="lbl">Genres</div><div class="chips" id="genreChips"></div>
+<div class="lbl">Minimum rating</div><div class="chips" id="rateChips"></div>
+</div><button class="cta" id="startBtn">Start swiping →</button></section>
+
+<section class="screen" id="scrDeck">
+<div id="deck"></div>
+<div class="actions">
+<button class="abtn" id="btnNope" title="Pass">✕</button>
+<button class="abtn" id="btnSeen" title="Seen it" style="color:#ffd60a">👁</button>
+<button class="abtn like" id="btnLike" title="Save to My List">♥</button>
+</div><div class="hint">Swipe the card · tap it for the description</div></section>
+
+<section class="screen" id="scrList">
+<h1 style="font-size:29px">My List</h1><p class="sub" id="listSub"></p>
+<div class="scroll" id="listItems"></div>
+<button class="cta" id="backDeck">← Back to swiping</button></section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const SERVICES={netflix:"Netflix",prime:"Prime Video",disney:"Disney+",hulu:"Hulu",max:"Max",apple:"Apple TV+",paramount:"Paramount+",peacock:"Peacock"};
+const GENRES=["Action","Comedy","Drama","Sci-Fi","Thriller","Horror","Animation","Romance","Crime","Adventure","Fantasy","Family"];
+// Curated catalog — US streaming availability is approximate and changes often.
+const M=[
+["Dune: Part Two",2024,8.2,"Sci-Fi,Adventure","max,netflix","Paul Atreides unites with the Fremen and wages war on House Harkonnen while wrestling with the fate of the known universe.",28],
+["Oppenheimer",2023,8.1,"Drama,Thriller","peacock,prime","The story of J. Robert Oppenheimer and the creation of the atomic bomb — brilliance, ambition and devastating consequence.",18],
+["Spider-Man: Across the Spider-Verse",2023,8.4,"Animation,Action,Adventure","netflix","Miles Morales catapults across the multiverse and clashes with a society of Spider-People over how to handle a new threat.",350],
+["The Batman",2022,7.7,"Crime,Action,Drama","max,netflix","In his second year of fighting crime, Batman uncovers corruption in Gotham while pursuing the sadistic Riddler.",215],
+["Top Gun: Maverick",2022,8.2,"Action,Drama","paramount,prime","After thirty years, Maverick must train a new squad of pilots for an impossible mission — including the son of his late best friend.",205],
+["Everything Everywhere All at Once",2022,7.8,"Sci-Fi,Comedy,Drama","paramount,hulu","An aging laundromat owner is swept into a multiverse-spanning adventure where she alone can save existence.",280],
+["John Wick: Chapter 4",2023,7.7,"Action,Thriller,Crime","peacock","John Wick uncovers a path to defeating the High Table, but must face a new enemy with powerful alliances across the globe.",260],
+["Barbie",2023,7.0,"Comedy,Fantasy,Adventure","max","Barbie suffers a crisis that leads her to question her world — and journey to the real one.",325],
+["Guardians of the Galaxy Vol. 3",2023,7.9,"Sci-Fi,Adventure,Comedy","disney","Peter Quill rallies his team to defend the universe and protect one of their own.",265],
+["The Super Mario Bros. Movie",2023,7.0,"Animation,Family,Adventure","peacock,netflix","A Brooklyn plumber is transported to the Mushroom Kingdom and joins Princess Peach to stop Bowser.",0],
+["Interstellar",2014,8.7,"Sci-Fi,Drama,Adventure","paramount,prime","Explorers travel through a wormhole in space in an attempt to ensure humanity's survival as Earth becomes uninhabitable.",220],
+["Inception",2010,8.4,"Sci-Fi,Action,Thriller","netflix,max","A thief who steals secrets from dreams is offered one last job: plant an idea inside a target's mind.",200],
+["The Dark Knight",2008,9.0,"Action,Crime,Drama","max,netflix","Batman raises the stakes in his war on crime, but the Joker plunges Gotham into anarchy.",225],
+["Pulp Fiction",1994,8.9,"Crime,Drama","paramount,max","The lives of two hitmen, a boxer, a gangster's wife and a pair of diner bandits intertwine in four tales of violence and redemption.",45],
+["Forrest Gump",1994,8.8,"Drama,Romance","paramount,prime","A kind-hearted man from Alabama unwittingly influences several defining historical events of the 20th century.",120],
+["The Shawshank Redemption",1994,9.3,"Drama,Crime","max","Imprisoned for a crime he didn't commit, banker Andy Dufresne forms an unlikely friendship and discovers hope over decades.",210],
+["Avengers: Endgame",2019,8.2,"Action,Adventure,Sci-Fi","disney","The remaining Avengers assemble once more to reverse Thanos' snap and restore balance to the universe.",255],
+["Spider-Man: No Way Home",2021,8.0,"Action,Adventure,Sci-Fi","disney,prime","A botched spell tears open the multiverse, bringing visitors from every Spider-Man universe into Peter Parker's world.",355],
+["Parasite",2019,8.5,"Thriller,Drama,Comedy","hulu,max","Greed and class discrimination threaten the newly formed symbiotic relationship between the wealthy Park family and the destitute Kim clan.",140],
+["Joker",2019,8.1,"Crime,Drama,Thriller","max,netflix","A failed comedian, isolated and disregarded by society, begins a slow descent into madness as he transforms into the Joker.",275],
+["Coco",2017,8.2,"Animation,Family,Fantasy","disney","Aspiring musician Miguel journeys to the Land of the Dead to find his idol and unlock the real story behind his family's ban on music.",30],
+["Toy Story 4",2019,7.6,"Animation,Family,Comedy","disney","Woody, Buzz and the gang go on a road trip with new toy Forky, who insists he's trash, not a toy.",200],
+["Inside Out 2",2024,7.6,"Animation,Family,Comedy","disney","Riley enters puberty and brand-new emotions move into headquarters, led by Anxiety.",45],
+["Deadpool & Wolverine",2024,7.6,"Action,Comedy,Sci-Fi","disney,hulu","Wade Wilson is recruited by the TVA and teams up with a very reluctant Wolverine to save his universe.",0],
+["Inside Out",2015,8.1,"Animation,Family,Comedy","disney","Young Riley's emotions — Joy, Sadness, Fear, Anger and Disgust — struggle to guide her through a difficult move.",210],
+["Moana",2016,7.6,"Animation,Family,Adventure","disney","A spirited teenager sails across the Pacific with demigod Maui to save her people.",185],
+["The Lion King",1994,8.5,"Animation,Family,Drama","disney","Lion prince Simba flees his kingdom after his father's murder, only to learn the true meaning of responsibility and bravery.",35],
+["Finding Nemo",2003,8.2,"Animation,Family,Adventure","disney","A timid clownfish sets out across the ocean to find his missing son, Nemo.",195],
+["Shrek",2001,7.9,"Animation,Comedy,Family","peacock,prime","A grumpy ogre agrees to rescue a princess for a scheming lord in exchange for getting his swamp back.",95],
+["Kung Fu Panda 4",2024,7.1,"Animation,Family,Comedy","peacock,netflix","Po must train a new Dragon Warrior while a shape-shifting sorceress summons villains from his past.",25],
+["Despicable Me 4",2024,7.1,"Animation,Family,Comedy","peacock,netflix","Gru and family go into witness protection when an old rival escapes prison, while the Minions get superpowers.",50],
+["Wonka",2023,7.1,"Family,Fantasy,Comedy","max,netflix","Young Willy Wonka arrives in a city of dreams determined to change the world one delectable bite at a time.",290],
+["The Wild Robot",2024,8.3,"Animation,Family,Sci-Fi","peacock","Shipwrecked robot Roz learns to survive on a wild island by becoming the adoptive parent of an orphaned gosling.",150],
+["Get Out",2017,7.8,"Horror,Thriller","peacock,prime","A young man visits his girlfriend's parents for the weekend, where simmering unease about their reception eventually reaches a boiling point.",0],
+["A Quiet Place",2018,7.5,"Horror,Thriller,Drama","paramount","A family must live in silence while hiding from creatures that hunt exclusively by sound.",160],
+["It",2017,7.3,"Horror,Thriller","max,netflix","Seven young outcasts in Derry, Maine, face their worst nightmare: an ancient, shape-shifting evil that emerges from the sewer every 27 years.",350],
+["The Conjuring",2013,7.5,"Horror,Thriller","max","Paranormal investigators Ed and Lorraine Warren work to help a family terrorized by a dark presence in their farmhouse.",240],
+["Us",2019,6.8,"Horror,Thriller","peacock","A family's serene beach vacation turns to chaos when their doppelgängers appear and begin to terrorize them.",0],
+["Nope",2022,6.8,"Horror,Sci-Fi,Thriller","peacock","Two siblings running a horse ranch discover something wonderful and sinister in the skies above.",215],
+["Scream VI",2023,7.0,"Horror,Thriller","paramount","The survivors of the Ghostface killings leave Woodsboro behind and start a fresh chapter in New York City.",0],
+["Talk to Me",2023,7.1,"Horror,Thriller","paramount","A group of friends discover how to conjure spirits using an embalmed hand, and one of them goes too far.",270],
+["Godzilla Minus One",2023,7.7,"Sci-Fi,Drama,Action","netflix","In postwar Japan, a new terror rises. Godzilla brings the devastated country to its knees — from zero to minus.",200],
+["Poor Things",2023,7.8,"Comedy,Romance,Sci-Fi","hulu","Brought back to life by an unorthodox scientist, young Bella Baxter runs off on a whirlwind adventure of self-discovery.",320],
+["The Holdovers",2023,7.9,"Comedy,Drama","prime","A cranky teacher at a prep school is forced to remain on campus during Christmas break to babysit the handful of students with nowhere to go.",35],
+["Past Lives",2023,7.8,"Romance,Drama","paramount","Two childhood friends are reunited in New York for one fateful week as they confront notions of destiny, love and the choices that make a life.",200],
+["La La Land",2016,7.9,"Romance,Drama,Comedy","netflix","An aspiring actress and a dedicated jazz musician struggle to make ends meet in Los Angeles while pursuing their dreams.",260],
+["Titanic",1997,7.9,"Romance,Drama","paramount,disney","A seventeen-year-old aristocrat falls in love with a kind but poor artist aboard the luxurious, ill-fated R.M.S. Titanic.",210],
+["The Notebook",2004,7.8,"Romance,Drama","max,netflix","A poor yet passionate young man falls in love with a rich young woman, giving her a sense of freedom, but they are soon separated by their social differences.",200],
+["Crazy Rich Asians",2018,6.9,"Romance,Comedy,Drama","max,netflix","A New York professor travels to Singapore to meet her boyfriend's family and discovers they are one of the richest families in Asia.",330],
+["Anyone But You",2023,6.1,"Romance,Comedy","netflix","After an amazing first date, Bea and Ben's attraction turns ice cold — until they pretend to be a couple at a destination wedding.",190],
+["The Superbad",2007,7.6,"Comedy","netflix","Two co-dependent high school seniors are forced to deal with separation anxiety after their plan to stage a booze-soaked party goes awry.",40],
+["Superbad",2007,7.6,"Comedy","netflix,hulu","Two co-dependent high school seniors are forced to deal with separation anxiety after their plan to stage a booze-soaked party goes awry.",40],
+["Step Brothers",2008,6.9,"Comedy","hulu,prime","Two aimless middle-aged losers still living at home are forced against their will to become roommates when their parents marry.",200],
+["The Hangover",2009,7.3,"Comedy","max","Three buddies wake up from a bachelor party in Las Vegas with no memory of the previous night and the bachelor missing.",45],
+["21 Jump Street",2012,7.2,"Comedy,Action,Crime","hulu","Two underachieving cops are sent back to high school to blend in and bring down a synthetic drug ring.",210],
+["Deadpool",2016,8.0,"Action,Comedy","disney,hulu","A wisecracking mercenary is subjected to a rogue experiment that leaves him with accelerated healing powers and a twisted sense of humor.",0],
+["Free Guy",2021,7.1,"Comedy,Action,Sci-Fi","disney,hulu","A bank teller discovers he is actually an NPC inside a brutal, open-world video game.",200],
+["The Lost City",2022,6.1,"Comedy,Adventure,Romance","paramount,prime","A reclusive romance novelist on a book tour with her cover model gets swept up in a kidnapping attempt in the jungle.",140],
+["Glass Onion",2022,7.1,"Comedy,Crime,Thriller","netflix","Detective Benoit Blanc travels to a tech billionaire's private Greek island, where a murder-mystery game turns real.",190],
+["Knives Out",2019,7.8,"Crime,Comedy,Drama","prime","A detective investigates the death of the patriarch of an eccentric, combative family.",35],
+["The Menu",2022,7.2,"Thriller,Horror,Comedy","hulu,max","A young couple travels to a remote island to eat at an exclusive restaurant where the chef has prepared a lavish menu with shocking surprises.",20],
+["Bullet Train",2022,7.3,"Action,Comedy,Thriller","netflix","Five assassins aboard a fast-moving bullet train find out their missions have something in common.",350],
+["The Fall Guy",2024,7.0,"Action,Comedy,Romance","peacock","A battered stuntman must find a missing movie star, crack a conspiracy and win back the love of his life.",25],
+["Civil War",2024,7.0,"Action,Drama,Thriller","max","In a near-future America torn apart, a team of war journalists races to reach Washington before rebel factions descend upon the White House.",15],
+["Furiosa: A Mad Max Saga",2024,7.5,"Action,Sci-Fi,Adventure","max,netflix","Snatched from the Green Place of Many Mothers, young Furiosa falls into the hands of warlord Dementus as she plots her path home.",28],
+["Kingdom of the Planet of the Apes",2024,7.1,"Sci-Fi,Action,Adventure","hulu,disney","Generations after Caesar, a young ape undertakes a harrowing journey that causes him to question everything he's been taught.",140],
+["Alien: Romulus",2024,7.1,"Horror,Sci-Fi,Thriller","hulu,disney","Young space colonizers scavenging a derelict station come face to face with the most terrifying life form in the universe.",210],
+["The Substance",2024,7.1,"Horror,Sci-Fi,Drama","paramount","A fading celebrity uses a black-market serum that creates a younger, better version of herself — with horrifying consequences.",330],
+["Wicked",2024,7.3,"Fantasy,Romance,Family","peacock","Elphaba, a misunderstood young woman with green skin, and Glinda, a popular aristocrat, forge an unlikely friendship in the Land of Oz.",130],
+["Moana 2",2024,7.0,"Animation,Family,Adventure","disney","After receiving an unexpected call from her wayfinding ancestors, Moana journeys to the far seas of Oceania for an adventure unlike anything she's faced.",185],
+["Sonic the Hedgehog 3",2024,7.5,"Action,Comedy,Family","paramount","Sonic, Knuckles and Tails reunite against a powerful new adversary, Shadow, a mysterious villain with powers unlike anything they have faced.",215],
+["Mufasa: The Lion King",2024,7.1,"Animation,Family,Adventure","disney","Rafiki relays the legend of Mufasa to Kiara, daughter of Simba and Nala, with Timon and Pumbaa's signature shtick.",35],
+["Anora",2024,7.7,"Drama,Comedy,Romance","hulu","A Brooklyn sex worker impulsively marries the son of a Russian oligarch, and her fairytale is threatened when his parents set out to annul it.",340],
+["The Brutalist",2024,7.4,"Drama","max","Visionary architect László Tóth flees post-war Europe for America, where a wealthy client changes his life forever.",40],
+["A Complete Unknown",2024,7.5,"Drama","hulu,disney","In 1961, an unknown 19-year-old Bob Dylan arrives in New York with his guitar and revolutionary talent, destined to change American music.",35],
+["Conclave",2024,7.4,"Thriller,Drama","peacock,prime","When the Pope dies suddenly, Cardinal Lawrence uncovers a trail of secrets that could shatter the foundations of the Church.",0],
+["Dune",2021,8.0,"Sci-Fi,Adventure","max,netflix","Paul Atreides leads nomadic tribes in a battle to control the desert planet Arrakis and its spice, the most valuable substance in the universe.",30],
+["Blade Runner 2049",2017,8.0,"Sci-Fi,Drama","netflix","A young blade runner's discovery of a long-buried secret leads him to track down former blade runner Rick Deckard, who's been missing for thirty years.",25],
+["Mad Max: Fury Road",2015,8.1,"Action,Sci-Fi,Adventure","max","In a post-apocalyptic wasteland, Max joins the fearless Furiosa as she flees a tyrant who controls the land's water.",22],
+["The Matrix",1999,8.7,"Sci-Fi,Action","max,netflix","A computer hacker learns the shocking truth: reality as he knows it is a simulation created by machines.",130],
+["Arrival",2016,7.9,"Sci-Fi,Drama","paramount,prime","A linguist works with the military to communicate with alien lifeforms after twelve mysterious spacecraft appear around the world.",200],
+["Ex Machina",2014,7.7,"Sci-Fi,Drama,Thriller","max","A young programmer is selected to participate in a ground-breaking experiment in synthetic intelligence by evaluating the human qualities of a highly advanced humanoid A.I.",190],
+["Whiplash",2014,8.5,"Drama","netflix","A promising young drummer enrolls at a cut-throat music conservatory where his mentor will stop at nothing to realize a student's potential.",40],
+["The Social Network",2010,7.8,"Drama","netflix","Harvard student Mark Zuckerberg creates the social networking site that would become Facebook, and is sued by everyone he stepped on along the way.",215],
+["Moneyball",2011,7.6,"Drama","paramount,prime","Oakland A's general manager Billy Beane assembles a competitive team on a lean budget by employing computer-generated analysis.",130],
+["The Wolf of Wall Street",2013,8.2,"Crime,Comedy,Drama","paramount","Based on the true story of Jordan Belfort, from wealthy stockbroker living the high life to his fall involving crime, corruption and the federal government.",45],
+["Goodfellas",1990,8.7,"Crime,Drama","max,netflix","Henry Hill and his friends work their way up through the mob hierarchy, living life in the fast lane.",0],
+["The Godfather",1972,9.2,"Crime,Drama","paramount","The aging patriarch of an organized crime dynasty transfers control of his clandestine empire to his reluctant son.",30],
+["Se7en",1995,8.6,"Crime,Thriller,Drama","max,netflix","Two detectives — a rookie and a veteran — hunt a serial killer who uses the seven deadly sins as his motives.",40],
+["Gone Girl",2014,8.1,"Thriller,Drama,Crime","hulu,max","With his wife's disappearance becoming the focus of an intense media circus, a man sees the spotlight turned on him when it's suspected he may not be innocent.",210],
+["Shutter Island",2010,8.2,"Thriller,Drama","paramount,prime","In 1954, a U.S. Marshal investigates the disappearance of a murderer who escaped from a hospital for the criminally insane.",200],
+["The Silence of the Lambs",1991,8.6,"Crime,Thriller,Horror","max,prime","A young FBI cadet must receive the help of an incarcerated and manipulative cannibal killer to catch another serial killer.",0],
+["Heat",1995,8.3,"Crime,Action,Drama","hulu,disney","A group of professional bank robbers start to feel the heat from police when they unknowingly leave a clue at their latest heist.",215],
+["Casino Royale",2006,8.0,"Action,Thriller","prime","Newly licensed 007 James Bond sets out on his first mission as a double agent to stop a banker to the world's terrorists.",200],
+["Mission: Impossible – Fallout",2018,7.7,"Action,Thriller,Adventure","paramount","Ethan Hunt and his IMF team race against time after a mission gone wrong threatens the world with nuclear catastrophe.",210],
+["Skyfall",2012,7.8,"Action,Thriller,Adventure","prime,peacock","Bond's loyalty to M is tested when her past comes back to haunt her and MI6 comes under attack.",30],
+["The Bourne Identity",2002,7.9,"Action,Thriller","peacock,prime","A man is picked up by a fishing boat, bullet-riddled and suffering from amnesia, and races to elude assassins while regaining his memory.",200],
+["Die Hard",1988,8.2,"Action,Thriller","hulu,disney","An NYPD officer tries to save his wife and several others taken hostage by German terrorists during a Christmas party in Los Angeles.",0],
+["The Terminator",1984,8.1,"Sci-Fi,Action","paramount,max","A cyborg assassin is sent back in time to kill Sarah Connor, whose son will one day lead humanity's war against the machines.",210],
+["Aliens",1986,8.4,"Sci-Fi,Action,Horror","hulu,disney","Decades after surviving the Nostromo incident, Ellen Ripley returns to LV-426 with a unit of Colonial Marines.",200],
+["Jurassic Park",1993,8.2,"Adventure,Sci-Fi,Thriller","peacock,prime","A pragmatic paleontologist tours an almost complete theme park populated by cloned dinosaurs, where a power failure sets them loose.",130],
+["Jaws",1975,8.1,"Thriller,Adventure,Drama","peacock,prime","When a killer shark unleashes chaos on a beach community off Cape Cod, it's up to the local sheriff, a marine biologist and an old seafarer to hunt it down.",205],
+["E.T. the Extra-Terrestrial",1982,7.9,"Family,Sci-Fi,Adventure","peacock,prime","A troubled child summons the courage to help a friendly alien escape Earth and return to his home planet.",215],
+["Back to the Future",1985,8.5,"Sci-Fi,Comedy,Adventure","peacock,prime","Marty McFly is accidentally sent thirty years into the past in a time-traveling DeLorean invented by his friend, Doc Brown.",25],
+["Ghostbusters",1984,7.8,"Comedy,Fantasy","hulu,disney","Three former parapsychology professors set up shop as a unique ghost removal service in New York City.",130],
+["The Princess Bride",1987,8.0,"Adventure,Comedy,Romance,Fantasy","disney,hulu","A bedridden boy's grandfather reads him the story of a farmboy-turned-pirate who encounters numerous obstacles, enemies and allies in his quest to be reunited with his true love.",35],
+["Harry Potter and the Sorcerer's Stone",2001,7.6,"Fantasy,Adventure,Family","max,peacock","An orphaned boy enrolls in a school of wizardry, where he learns the truth about himself, his family and the terrible evil that haunts the magical world.",260],
+["The Lord of the Rings: The Fellowship of the Ring",2001,8.9,"Fantasy,Adventure,Action","max","A meek Hobbit and eight companions set out on a journey to destroy the powerful One Ring and save Middle-earth from the Dark Lord Sauron.",120],
+["The Hobbit: An Unexpected Journey",2012,7.8,"Fantasy,Adventure","max,netflix","A reluctant Hobbit, Bilbo Baggins, sets out to the Lonely Mountain with a spirited group of dwarves to reclaim their mountain home from the dragon Smaug.",130],
+["Avatar: The Way of Water",2022,7.6,"Sci-Fi,Adventure,Action","disney,max","Jake Sully and Neytiri have formed a family on Pandora. When an ancient threat resurfaces, they must fight a difficult war against the humans.",195],
+["Black Panther",2018,7.3,"Action,Adventure,Sci-Fi","disney","T'Challa returns home to Wakanda to take his rightful place as king, but a powerful old enemy challenges his throne.",270],
+["Iron Man",2008,7.9,"Action,Sci-Fi,Adventure","disney","After being held captive in an Afghan cave, billionaire engineer Tony Stark builds a unique weaponized suit of armor to fight evil.",0],
+["Thor: Ragnarok",2017,7.9,"Action,Adventure,Comedy","disney","Imprisoned on the planet Sakaar, Thor must race against time to return to Asgard and stop Ragnarök, the destruction of his world.",200],
+["Doctor Strange",2016,7.5,"Action,Fantasy,Adventure","disney","While on a journey of physical and spiritual healing, a brilliant neurosurgeon is drawn into the world of the mystic arts.",280],
+["Coda",2021,8.0,"Drama,Comedy,Romance","apple","As the only hearing member of a deaf family, Ruby is torn between pursuing her love of music and her fear of abandoning her parents.",200],
+["Killers of the Flower Moon",2023,7.6,"Crime,Drama,Thriller","apple","Members of the Osage tribe are murdered under mysterious circumstances in the 1920s, sparking a major FBI investigation.",25],
+["Napoleon",2023,6.4,"Drama,Action","apple","An epic that details the checkered rise and fall of French Emperor Napoleon Bonaparte and his relentless journey to power.",215],
+["Argylle",2024,5.7,"Action,Comedy,Thriller","apple","A reclusive author who writes espionage novels is drawn into the real world of spies when the plot of her new book starts to mirror real events.",330],
+["The Instigators",2024,6.2,"Comedy,Crime,Action","apple","Two robbers must go on the run with the help of one of their therapists after a robbery goes wrong.",200],
+["Wolfs",2024,6.5,"Thriller,Comedy,Crime","apple","Two professional fixers who prefer to work alone are forced to work together to cover up a high-profile crime.",215],
+["Fly Me to the Moon",2024,6.6,"Romance,Comedy,Drama","apple","Marketing maven Kelly Jones is hired to fix NASA's public image as Apollo 11 prepares to launch, and sparks fly with launch director Cole Davis.",210],
+["Ted Lasso: The Movie",2024,0,"Comedy","apple","Placeholder removed.",0]
+].filter(m=>m[2]>0 && m[0]!=="The Superbad");
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("ms_"+k))??d}catch(e){return d}},set(k,v){localStorage.setItem("ms_"+k,JSON.stringify(v))}};
+let prefs=store.get("prefs",null), swiped=store.get("swiped",{}), saved=store.get("saved",[]);
+let selSvc=new Set(prefs?.svc||["netflix","prime","disney"]), selGenre=new Set(prefs?.genres||[]), selRate=prefs?.rate||0;
+let deck=[], top=null, animating=false;
+function chips(el,items,sel,fn){el.innerHTML="";items.forEach(([v,label])=>{const c=document.createElement("div");c.className="chip"+(sel.has(v)?" sel":"");c.textContent=label;c.onclick=()=>{fn(v);chips(el,items,sel,fn)};el.appendChild(c)})}
+function renderChips(){
+ chips($("#svcChips"),Object.entries(SERVICES),selSvc,v=>selSvc.has(v)?selSvc.delete(v):selSvc.add(v));
+ chips($("#genreChips"),GENRES.map(g=>[g,g]),selGenre,v=>selGenre.has(v)?selGenre.delete(v):selGenre.add(v));
+ const r=$("#rateChips");r.innerHTML="";[[0,"Any"],[6.5,"6.5+"],[7,"7.0+"],[7.5,"7.5+"],[8,"8.0+"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="chip"+(selRate===v?" sel":"");c.textContent=l;c.onclick=()=>{selRate=v;renderChips()};r.appendChild(c)});
+}
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));$(id).classList.add("on");$("#listCount").textContent=saved.length?"("+saved.length+")":""}
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),1600)}
+function buildDeck(){
+ deck=M.map((m,i)=>({m,i})).filter(({m,i})=>!swiped[i] && m[2]>=selRate
+   && (selSvc.size===0||m[4].split(",").some(s=>selSvc.has(s)))
+   && (selGenre.size===0||m[3].split(",").some(g=>selGenre.has(g))));
+ // shuffle, best rated slightly favored
+ deck.sort(()=>Math.random()-.5);
+ renderDeck();
+}
+function posterHTML(m){
+ const h=m[6];
+ return `<div class="poster" style="background:linear-gradient(155deg,hsl(${h},72%,42%),hsl(${(h+55)%360},78%,20%) 58%,hsl(${(h+110)%360},70%,12%))">
+ <div class="orb" style="width:230px;height:230px;right:-70px;top:90px;background:radial-gradient(circle at 35% 35%,hsla(${(h+40)%360},95%,78%,.95),hsla(${(h+40)%360},90%,45%,.25) 65%,transparent 72%)"></div>
+ <div class="orb" style="width:150px;height:150px;left:-45px;bottom:150px;background:radial-gradient(circle at 35% 35%,hsla(${h},95%,80%,.8),transparent 70%)"></div>
+ <div class="pt">${m[0]}</div></div><div class="shade"></div>`;
+}
+function cardHTML({m}){
+ const svcs=m[4].split(",").map(s=>`<span class="pill svc">${SERVICES[s]||s}</span>`).join("");
+ const gens=m[3].split(",").map(g=>`<span class="pill">${g}</span>`).join("");
+ return `<div class="inner">
+ <div class="face">${posterHTML(m)}
+  <div class="meta"><h2>${m[0]}</h2><div class="row"><span class="pill star">★ ${m[2].toFixed(1)}</span><span class="pill">${m[1]}</span>${gens}</div>
+  <div class="row" style="margin-top:8px">${svcs}</div><div class="tap">Tap card for description · swipe → save · ← pass · ↑ seen</div></div></div>
+ <div class="face back"><h2>${m[0]}</h2>
+  <div class="row"><span class="pill star">★ ${m[2].toFixed(1)}</span><span class="pill">${m[1]}</span>${gens}</div>
+  <p>${m[5]}</p>
+  <div class="where"><div class="lbl" style="margin-top:0">Where to watch (US, approx.)</div><div class="row">${svcs}</div>
+  <div class="tap">Tap again to flip back · swipe to decide</div></div></div></div>
+ <div class="stamp like">SAVE</div><div class="stamp nope">PASS</div><div class="stamp seen">SEEN IT</div>`;
+}
+function renderDeck(){
+ const d=$("#deck");d.innerHTML="";top=null;
+ if(!deck.length){
+  d.innerHTML=`<div class="empty"><div class="big">🍿</div><h2>You're all caught up</h2><p>No more movies match your picks. Widen your services or genres, or reset your swipes.</p>
+  <button class="gbtn" id="resetSwipes" style="margin-top:14px">Reset swipes</button></div>`;
+  const r=$("#resetSwipes");if(r)r.onclick=()=>{swiped={};store.set("swiped",swiped);buildDeck()};
+  return;
+ }
+ deck.slice(0,3).reverse().forEach((item,idx,arr)=>{
+  const c=document.createElement("div");c.className="card";c.innerHTML=cardHTML(item);
+  const depth=arr.length-1-idx;
+  c.style.transform=`translateY(${depth*12}px) scale(${1-depth*.035})`;
+  c.style.zIndex=10-depth;c.style.filter=depth?`brightness(${1-depth*.18})`:"";
+  d.appendChild(c);
+  if(depth===0){top={el:c,item};attachDrag(c,item)}
+ });
+}
+function decide(action){
+ if(!top||animating)return;
+ const {el,item}=top;animating=true;
+ const dir=action==="like"?1:action==="nope"?-1:0;
+ el.style.transition="transform .42s cubic-bezier(.2,.7,.3,1),opacity .42s";
+ el.style.transform=action==="seen"?`translateY(-${innerHeight}px) rotate(-4deg)`:`translateX(${dir*(innerWidth+80)}px) rotate(${dir*16}deg)`;
+ el.style.opacity="0";
+ swiped[item.i]=action;store.set("swiped",swiped);
+ if(action==="like"&&!saved.includes(item.i)){saved.push(item.i);store.set("saved",saved);toast("♥ Saved to My List")}
+ if(action==="seen")toast("👁 Marked as seen");
+ deck.shift();
+ setTimeout(()=>{animating=false;renderDeck();show("#scrDeck")},430);
+}
+function attachDrag(el,item){
+ let sx=0,sy=0,dx=0,dy=0,drag=false,moved=0,lastX=0,lastT=0,vx=0;
+ const like=el.querySelector(".stamp.like"),nope=el.querySelector(".stamp.nope"),seen=el.querySelector(".stamp.seen");
+ el.addEventListener("pointerdown",e=>{if(animating)return;drag=true;moved=0;sx=lastX=e.clientX;sy=e.clientY;lastT=performance.now();vx=0;el.setPointerCapture(e.pointerId);el.style.transition="none"});
+ el.addEventListener("pointermove",e=>{
+  if(!drag)return;dx=e.clientX-sx;dy=e.clientY-sy;moved=Math.max(moved,Math.hypot(dx,dy));
+  const now=performance.now();if(now>lastT){vx=(e.clientX-lastX)/(now-lastT);lastX=e.clientX;lastT=now}
+  el.style.transform=`translate(${dx}px,${dy*.55}px) rotate(${dx/16}deg)`;
+  like.style.opacity=Math.max(0,Math.min(1,dx/90));
+  nope.style.opacity=Math.max(0,Math.min(1,-dx/90));
+  seen.style.opacity=(Math.abs(dx)<60)?Math.max(0,Math.min(1,-dy/90)):0;
+ });
+ const end=e=>{
+  if(!drag)return;drag=false;
+  like.style.opacity=nope.style.opacity=seen.style.opacity=0;
+  if(moved<9){el.style.transition="transform .3s";el.style.transform="";el.classList.toggle("flipped");dx=dy=0;return}
+  if(dx>95||vx>0.55)return decide("like");
+  if(dx<-95||vx<-0.55)return decide("nope");
+  if(dy<-95&&Math.abs(dx)<90)return decide("seen");
+  el.style.transition="transform .38s cubic-bezier(.2,1.4,.4,1)";el.style.transform="";dx=dy=0;
+ };
+ el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end);
+}
+function renderList(){
+ const box=$("#listItems");box.innerHTML="";
+ $("#listSub").textContent=saved.length?saved.length+" movie"+(saved.length>1?"s":"")+" saved on this device. Streaming availability is approximate (US).":"Nothing saved yet — swipe right on movies you want to watch.";
+ saved.slice().reverse().forEach(i=>{const m=M[i];if(!m)return;
+  const d=document.createElement("div");d.className="item";
+  d.innerHTML=`<div class="thumb" style="background:linear-gradient(150deg,hsl(${m[6]},72%,42%),hsl(${(m[6]+70)%360},75%,18%))">${m[0].split(" ").filter(w=>/[A-Za-z0-9]/.test(w[0])).slice(0,2).map(w=>w[0]).join("")}</div>
+  <div><h3>${m[0]}</h3><small>★ ${m[2].toFixed(1)} · ${m[1]} · ${m[3].replaceAll(","," · ")}</small><br><small>${m[4].split(",").map(s=>SERVICES[s]).join(" · ")}</small></div>
+  <button class="rm" title="Remove">✕</button>`;
+  d.querySelector(".rm").onclick=()=>{saved=saved.filter(x=>x!==i);store.set("saved",saved);renderList();show("#scrList")};
+  box.appendChild(d);
+ });
+}
+$("#startBtn").onclick=()=>{
+ prefs={svc:[...selSvc],genres:[...selGenre],rate:selRate};store.set("prefs",prefs);
+ buildDeck();show("#scrDeck");
+};
+$("#btnLike").onclick=()=>decide("like");
+$("#btnNope").onclick=()=>decide("nope");
+$("#btnSeen").onclick=()=>decide("seen");
+$("#navList").onclick=()=>{renderList();show("#scrList")};
+$("#navPrefs").onclick=()=>{renderChips();show("#scrOnboard")};
+$("#backDeck").onclick=()=>{if(!deck.length)buildDeck();show("#scrDeck")};
+document.addEventListener("keydown",e=>{
+ if(!$("#scrDeck").classList.contains("on"))return;
+ if(e.key==="ArrowRight")decide("like");else if(e.key==="ArrowLeft")decide("nope");
+ else if(e.key==="ArrowUp")decide("seen");
+ else if(e.key===" "&&top){e.preventDefault();top.el.classList.toggle("flipped")}
+});
+renderChips();
+if(prefs){buildDeck();show("#scrDeck")}else show("#scrOnboard");
+</script></body></html>
