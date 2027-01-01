@@ -9,12 +9,14 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#05060a;color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif}
 .bg{position:fixed;inset:-20%;background:radial-gradient(40% 35% at 20% 15%,rgba(10,132,255,.45),transparent 60%),radial-gradient(35% 30% at 85% 20%,rgba(191,90,242,.4),transparent 60%),radial-gradient(45% 40% at 50% 95%,rgba(255,55,95,.32),transparent 60%),#05060a;filter:blur(10px);animation:drift 18s ease-in-out infinite alternate}
 @keyframes drift{to{transform:translate(3%,2%) scale(1.06)}}
-#app{position:relative;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;padding:env(safe-area-inset-top) 18px calc(env(safe-area-inset-bottom) + 14px)}
+#app{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;padding:env(safe-area-inset-top) 18px calc(env(safe-area-inset-bottom) + 14px);z-index:1}
 header{display:flex;align-items:center;justify-content:space-between;padding:14px 2px 8px}
 .logo{font-size:24px;font-weight:800;letter-spacing:-.5px}.logo span{background:linear-gradient(90deg,#0a84ff,#bf5af2,#ff375f);-webkit-background-clip:text;background-clip:text;color:transparent}
 .gbtn{background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);color:#fff;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 .gbtn:active{transform:scale(.96)}
-.screen{flex:1;display:none;flex-direction:column;min-height:0}.screen.on{display:flex}
+.screen{flex:1;display:none;flex-direction:column;min-height:0}.screen.on{display:flex!important}
+#errBox{display:none;background:rgba(255,69,58,.16);border:1px solid rgba(255,69,58,.5);border-radius:18px;padding:16px;margin:14px 0;font-size:15px;line-height:1.45}
+#errBox.show{display:block}
 h1{font-size:34px;letter-spacing:-.8px;margin:18px 0 6px;line-height:1.08}
 .sub{color:var(--mut);font-size:15px;line-height:1.45;margin:0 0 18px}
 .lbl{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:16px 0 10px}
@@ -70,7 +72,8 @@ h1{font-size:34px;letter-spacing:-.8px;margin:18px 0 6px;line-height:1.08}
 <header><div class="logo">Movie<span>Swipe</span></div>
 <div style="display:flex;gap:8px"><button class="gbtn" id="navPrefs">⚙️ Prefs</button><button class="gbtn" id="navList">♥ My List <span id="listCount"></span></button></div></header>
 
-<section class="screen" id="scrOnboard"><div class="scroll">
+<div id="errBox"></div>
+<section class="screen on" id="scrOnboard"><div class="scroll">
 <h1>What do you<br>stream?</h1><p class="sub">Pick your services and the genres you love. Then swipe — right to save it, left to pass, up if you've seen it. Tap any card for the full description.</p>
 <div class="lbl">Streaming services</div><div class="chips" id="svcChips"></div>
 <div class="lbl">Genres</div><div class="chips" id="genreChips"></div>
@@ -220,9 +223,27 @@ const M=[
 ["Ted Lasso: The Movie",2024,0,"Comedy","apple","Placeholder removed.",0]
 ].filter(m=>m[2]>0 && m[0]!=="The Superbad");
 const $=s=>document.querySelector(s);
-const store={get(k,d){try{return JSON.parse(localStorage.getItem("ms_"+k))??d}catch(e){return d}},set(k,v){localStorage.setItem("ms_"+k,JSON.stringify(v))}};
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem("ms_"+k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("ms_"+k,JSON.stringify(v))}catch(e){}},clear(){try{["prefs","swiped","saved"].forEach(k=>localStorage.removeItem("ms_"+k))}catch(e){}}};
+function showError(msg){
+ const box=$("#errBox");if(!box)return;
+ box.innerHTML="⚠️ Something glitched loading Movie Swipe."+(msg?"<br><small>"+msg+"</small>":"")+
+ '<br><button class="gbtn" id="errReset" style="margin-top:12px">Reset &amp; reload</button>';
+ box.classList.add("show");
+ const b=$("#errReset");if(b)b.onclick=()=>{store.clear();location.reload()};
+ // Never leave a blank screen: fall back to onboarding.
+ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
+ const ob=$("#scrOnboard");if(ob)ob.classList.add("on");
+}
+window.addEventListener("error",e=>{if(!document.querySelector(".screen.on .card, .screen.on .chip"))showError(e.message||"")});
 let prefs=store.get("prefs",null), swiped=store.get("swiped",{}), saved=store.get("saved",[]);
-let selSvc=new Set(prefs?.svc||["netflix","prime","disney"]), selGenre=new Set(prefs?.genres||[]), selRate=prefs?.rate||0;
+// Sanitize saved state — corrupted/old-shape data must never blank the app.
+if(!prefs||typeof prefs!=="object"||!Array.isArray(prefs.svc))prefs=null;
+if(!swiped||typeof swiped!=="object"||Array.isArray(swiped))swiped={};
+if(!Array.isArray(saved))saved=[];
+saved=saved.filter(i=>Number.isInteger(i)&&M[i]);
+let selSvc=new Set((prefs?prefs.svc:["netflix","prime","disney"]).filter(s=>SERVICES[s])),
+    selGenre=new Set((prefs&&Array.isArray(prefs.genres)?prefs.genres:[]).filter(g=>GENRES.includes(g))),
+    selRate=(prefs&&typeof prefs.rate==="number")?prefs.rate:0;
 let deck=[], top=null, animating=false;
 function chips(el,items,sel,fn){el.innerHTML="";items.forEach(([v,label])=>{const c=document.createElement("div");c.className="chip"+(sel.has(v)?" sel":"");c.textContent=label;c.onclick=()=>{fn(v);chips(el,items,sel,fn)};el.appendChild(c)})}
 function renderChips(){
@@ -265,8 +286,10 @@ function renderDeck(){
  const d=$("#deck");d.innerHTML="";top=null;
  if(!deck.length){
   d.innerHTML=`<div class="empty"><div class="big">🍿</div><h2>You're all caught up</h2><p>No more movies match your picks. Widen your services or genres, or reset your swipes.</p>
-  <button class="gbtn" id="resetSwipes" style="margin-top:14px">Reset swipes</button></div>`;
+  <button class="gbtn" id="resetSwipes" style="margin-top:14px">Reset swipes</button>
+  <button class="gbtn" id="emptyPrefs" style="margin-top:14px">Change preferences</button></div>`;
   const r=$("#resetSwipes");if(r)r.onclick=()=>{swiped={};store.set("swiped",swiped);buildDeck()};
+  const p=$("#emptyPrefs");if(p)p.onclick=()=>{renderChips();show("#scrOnboard")};
   return;
  }
  deck.slice(0,3).reverse().forEach((item,idx,arr)=>{
@@ -320,7 +343,7 @@ function renderList(){
  saved.slice().reverse().forEach(i=>{const m=M[i];if(!m)return;
   const d=document.createElement("div");d.className="item";
   d.innerHTML=`<div class="thumb" style="background:linear-gradient(150deg,hsl(${m[6]},72%,42%),hsl(${(m[6]+70)%360},75%,18%))">${m[0].split(" ").filter(w=>/[A-Za-z0-9]/.test(w[0])).slice(0,2).map(w=>w[0]).join("")}</div>
-  <div><h3>${m[0]}</h3><small>★ ${m[2].toFixed(1)} · ${m[1]} · ${m[3].replaceAll(","," · ")}</small><br><small>${m[4].split(",").map(s=>SERVICES[s]).join(" · ")}</small></div>
+  <div><h3>${m[0]}</h3><small>★ ${m[2].toFixed(1)} · ${m[1]} · ${m[3].split(",").join(" · ")}</small><br><small>${m[4].split(",").map(s=>SERVICES[s]).join(" · ")}</small></div>
   <button class="rm" title="Remove">✕</button>`;
   d.querySelector(".rm").onclick=()=>{saved=saved.filter(x=>x!==i);store.set("saved",saved);renderList();show("#scrList")};
   box.appendChild(d);
@@ -342,6 +365,14 @@ document.addEventListener("keydown",e=>{
  else if(e.key==="ArrowUp")decide("seen");
  else if(e.key===" "&&top){e.preventDefault();top.el.classList.toggle("flipped")}
 });
-renderChips();
-if(prefs){buildDeck();show("#scrDeck")}else show("#scrOnboard");
+try{
+ renderChips();
+ if(prefs){buildDeck();show("#scrDeck")}else show("#scrOnboard");
+}catch(e){
+ // Corrupt saved state or unexpected error: clear it and start fresh on onboarding.
+ store.clear();prefs=null;swiped={};saved=[];
+ selSvc=new Set(["netflix","prime","disney"]);selGenre=new Set();selRate=0;
+ try{renderChips()}catch(_){}
+ show("#scrOnboard");
+}
 </script></body></html>
