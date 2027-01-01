@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Movie Swipe — Swipe. Save. Watch.</title>
-<meta name="description" content="Pick your streaming services, swipe through movies, build your watchlist.">
+<meta name="description" content="Pick your streaming services, swipe through movies, then run the free Tonight's Champion bracket to actually decide.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--glass:rgba(255,255,255,.09);--stroke:rgba(255,255,255,.18);--txt:#fff;--mut:rgba(255,255,255,.62);--acc:#0a84ff;--grn:#30d158;--red:#ff453a}
@@ -70,6 +70,26 @@ h1{font-size:34px;letter-spacing:-.8px;margin:18px 0 6px;line-height:1.08}
 .thumb{width:52px;height:72px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;text-shadow:0 2px 10px rgba(0,0,0,.5)}
 .item h3{margin:0 0 3px;font-size:16.5px}.item small{color:var(--mut)}
 .rm{margin-left:auto;background:none;border:none;color:var(--red);font-size:19px;cursor:pointer;padding:8px}
+
+/* Tonight's Champion bracket */
+.bracket-cta{margin:2px 0 8px;width:100%;background:linear-gradient(135deg,rgba(255,214,10,.22),rgba(191,90,242,.28));border:1px solid rgba(255,214,10,.45);color:#fff;border-radius:18px;padding:13px 16px;font-size:15px;font-weight:800;cursor:pointer;backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 30px rgba(0,0,0,.35)}
+.bracket-cta:active{transform:scale(.98)}
+.bracket-cta small{display:block;font-weight:600;color:rgba(255,255,255,.72);font-size:12.5px;margin-top:2px}
+.vs-wrap{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+.vs-card{flex:1;position:relative;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.24);cursor:pointer;text-align:left;color:#fff;padding:0;width:100%;box-shadow:0 24px 55px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .18s,filter .18s;min-height:0}
+.vs-card:active{transform:scale(.975)}
+.vs-card .poster .pt{font-size:31px;top:22px}
+.vs-card .meta{padding:16px 18px}
+.vs-card .meta h2{font-size:23px}
+.vs-badge{align-self:center;background:linear-gradient(135deg,#ffd60a,#ff375f);color:#fff;font-weight:900;font-size:15px;letter-spacing:.08em;border-radius:999px;padding:7px 18px;box-shadow:0 10px 26px rgba(255,55,95,.45);z-index:2}
+.round-lbl{text-align:center;color:var(--mut);font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:12px;margin:4px 0 10px}
+.champ{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:10px 4px;min-height:0}
+.champ-card{width:min(78vw,320px);aspect-ratio:3/4;position:relative;border-radius:30px;overflow:hidden;border:2px solid rgba(255,214,10,.75);box-shadow:0 0 0 6px rgba(255,214,10,.14),0 34px 80px rgba(0,0,0,.65)}
+.champ-card .poster .pt{font-size:34px}
+.champ h1{margin:4px 0 0}
+.btnrow{display:flex;gap:10px;width:100%}
+.btnrow .cta{flex:1;margin-top:0}
+.btnrow .gbtn{flex:1;border-radius:20px;font-size:15px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translate(-50%,20px);background:rgba(28,30,42,.85);border:1px solid var(--stroke);backdrop-filter:blur(20px);padding:11px 20px;border-radius:999px;font-weight:700;font-size:14.5px;opacity:0;pointer-events:none;transition:.3s;z-index:50;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 </style><script>
@@ -96,6 +116,7 @@ document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){
 </div><button class="cta" id="startBtn">Start swiping →</button></section>
 
 <section class="screen" id="scrDeck">
+<button type="button" class="bracket-cta" id="bracketBtn">🏆 Can't decide? Tonight's Champion<small>8 movies enter · tap winners · 1 pick in ~60 seconds — no account, free</small></button>
 <div id="deck"></div>
 <div class="actions">
 <div class="abtn-wrap"><button type="button" class="abtn" id="btnNope" title="Pass">✕</button><small>PASS</small></div>
@@ -106,7 +127,16 @@ document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){
 <section class="screen" id="scrList">
 <h1 style="font-size:29px">My List</h1><p class="sub" id="listSub"></p>
 <div class="scroll" id="listItems"></div>
+<button type="button" class="bracket-cta" id="bracketBtnList">🏆 Run the Champion bracket from My List</button>
 <button class="cta" id="backDeck">← Back to swiping</button></section>
+
+<section class="screen" id="scrBracket">
+<h1 style="font-size:29px;margin-top:8px">🏆 Tonight's Champion</h1>
+<p class="sub" id="bracketSub" style="margin-bottom:6px">Tap the movie you'd rather watch. Winners advance — last one standing is tonight's pick.</p>
+<div class="round-lbl" id="roundLbl"></div>
+<div class="vs-wrap" id="vsWrap"></div>
+<div class="btnrow" style="margin-top:14px"><button type="button" class="gbtn" id="bracketQuit">← Back</button><button type="button" class="gbtn" id="bracketRestart">↻ New bracket</button></div>
+</section>
 </div>
 <div class="toast" id="toast"></div>
 <script>
@@ -427,6 +457,89 @@ $("#btnSeen").onclick=()=>decide("seen");
 $("#navList").onclick=()=>{renderList();show("#scrList")};
 $("#navPrefs").onclick=()=>{renderChips();show("#scrOnboard")};
 $("#backDeck").onclick=()=>{if(!deck.length)buildDeck();show("#scrDeck")};
+
+// ---- Tonight's Champion: free 60-second bracket (solo / pass-the-phone) ----
+// Mainstream swipe apps stop at matching/lists; this closes the decision.
+let bracket={round:[],next:[],idx:0,roundName:"",fromList:false};
+function bracketPool(){
+ const seen=new Set(),pool=[];
+ const add=i=>{if(M[i]&&!seen.has(i)){seen.add(i);pool.push(i)}};
+ saved.slice().reverse().forEach(add);                       // your saves first
+ deck.forEach(({i})=>add(i));                               // then current deck
+ M.map((m,i)=>({m,i}))
+  .filter(({m,i})=>swiped[i]!=="seen"&&m[2]>=Math.max(selRate,7)
+    &&(selSvc.size===0||m[4].split(",").some(x=>selSvc.has(x))))
+  .sort((a,b)=>b.m[2]-a.m[2]).forEach(({i})=>add(i));       // then top-rated on your services
+ M.map((m,i)=>i).sort((a,b)=>M[b][2]-M[a][2]).forEach(add); // never run dry
+ return pool;
+}
+function startBracket(){
+ const pool=bracketPool();
+ // Keep top seeds (saves) but shuffle within so rematches feel fresh.
+ const entrants=pool.slice(0,8).sort(()=>Math.random()-.5);
+ bracket={round:entrants,next:[],idx:0,roundName:"Quarterfinals",fromList:saved.length>=2};
+ $("#bracketSub").textContent=bracket.fromList
+  ?"Built from your My List first. Tap the movie you'd rather watch — last one standing is tonight's pick."
+  :"Tap the movie you'd rather watch. Winners advance — last one standing is tonight's pick.";
+ show("#scrBracket");renderMatch();
+}
+function vsCardHTML(i){
+ const m=M[i];
+ const svcs=m[4].split(",").map(x=>`<span class="pill svc">${SERVICES[x]||x}</span>`).join("");
+ return `${posterHTML(m)}<div class="meta"><h2>${m[0]}</h2>
+ <div class="row"><span class="pill star">★ ${m[2].toFixed(1)}</span><span class="pill">${m[1]}</span><span class="pill">${m[3].split(",").join(" · ")}</span></div>
+ <div class="row" style="margin-top:7px">${svcs}</div></div>`;
+}
+function renderMatch(){
+ const wrap=$("#vsWrap");
+ if(bracket.round.length===1)return renderChampion(bracket.round[0]);
+ const total=bracket.round.length/2;
+ $("#roundLbl").textContent=`${bracket.roundName} · Match ${bracket.idx+1} of ${total}`;
+ const a=bracket.round[bracket.idx*2],b=bracket.round[bracket.idx*2+1];
+ wrap.innerHTML="";
+ [a,b].forEach((i,k)=>{
+  const c=document.createElement("button");c.type="button";c.className="vs-card";
+  c.innerHTML=vsCardHTML(i);c.setAttribute("aria-label","Pick "+M[i][0]);
+  c.onclick=()=>pickWinner(i);
+  wrap.appendChild(c);
+  if(k===0){const v=document.createElement("div");v.className="vs-badge";v.textContent="VS";wrap.appendChild(v)}
+ });
+}
+function pickWinner(i){
+ bracket.next.push(i);bracket.idx++;
+ if(bracket.idx*2<bracket.round.length)return renderMatch();
+ bracket.round=bracket.next;bracket.next=[];bracket.idx=0;
+ bracket.roundName=bracket.round.length===4?"Semifinals":bracket.round.length===2?"🏆 The Final":"Champion";
+ renderMatch();
+}
+function renderChampion(i){
+ const m=M[i],wrap=$("#vsWrap");
+ $("#roundLbl").textContent="🏆 Tonight's Champion";
+ const svcs=m[4].split(",").map(x=>SERVICES[x]||x).join(" · ");
+ const inList=saved.includes(i);
+ wrap.innerHTML=`<div class="champ">
+  <div class="champ-card">${posterHTML(m)}<div class="meta"><h2>${m[0]}</h2>
+  <div class="row"><span class="pill star">★ ${m[2].toFixed(1)}</span><span class="pill">${m[1]}</span></div></div></div>
+  <h1 style="font-size:27px">Watch ${m[0]} tonight</h1>
+  <p class="sub" style="margin:0">On ${svcs} (US, approx.) · ${m[3].split(",").join(" · ")}</p>
+  <div class="btnrow">
+   <button type="button" class="cta" id="champSave">${inList?"♥ In My List":"♥ Save to My List"}</button>
+   <button type="button" class="gbtn" id="champShare">📋 Copy pick</button>
+  </div></div>`;
+ $("#champSave").onclick=()=>{
+  if(!saved.includes(i)){saved.push(i);store.set("saved",saved);toast("♥ Saved to My List")}
+  show("#scrBracket");renderChampion(i);
+ };
+ $("#champShare").onclick=async()=>{
+  const text=`🏆 Tonight's Champion on Movie Swipe: ${m[0]} (${m[1]}) ★${m[2].toFixed(1)} — watch on ${svcs}. https://movieswipe-nhjf.vercel.app/`;
+  try{await navigator.clipboard.writeText(text);toast("📋 Pick copied — send it to the group chat")}
+  catch(e){toast(text)}
+ };
+}
+$("#bracketBtn").onclick=startBracket;
+$("#bracketBtnList").onclick=startBracket;
+$("#bracketRestart").onclick=startBracket;
+$("#bracketQuit").onclick=()=>{if(!deck.length)buildDeck();show("#scrDeck")};
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("keydown",e=>{
  if(!$("#scrDeck").classList.contains("on"))return;
