@@ -90,6 +90,24 @@ h1{font-size:34px;letter-spacing:-.8px;margin:18px 0 6px;line-height:1.08}
 .btnrow{display:flex;gap:10px;width:100%}
 .btnrow .cta{flex:1;margin-top:0}
 .btnrow .gbtn{flex:1;border-radius:20px;font-size:15px}
+
+/* modes row + group poll */
+.modes{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.modes::-webkit-scrollbar{display:none}
+.mode-btn{flex:none;background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(16px);color:#fff;border-radius:999px;padding:9px 15px;font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.mode-btn:active{transform:scale(.96)}
+.mode-btn.on{background:linear-gradient(135deg,#0a84ff,#bf5af2);border-color:transparent}
+.pill.leave{background:rgba(255,69,58,.4);color:#ffd7d4}
+.poll-grid{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-height:0;padding-bottom:6px;scrollbar-width:none}
+.poll-grid::-webkit-scrollbar{display:none}
+.poll-opt{display:flex;gap:13px;align-items:center;text-align:left;width:100%;background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(18px);border-radius:20px;padding:11px;color:#fff;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.poll-opt:active{transform:scale(.98)}
+.poll-opt h3{margin:0 0 3px;font-size:16px}.poll-opt small{color:var(--mut)}
+.bar{height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffd60a,#ff375f)}
+.stepper{display:flex;align-items:center;gap:16px;justify-content:center;margin:8px 0 14px}
+.stepper button{width:46px;height:46px;border-radius:50%;border:1px solid var(--stroke);background:var(--glass);color:#fff;font-size:22px;font-weight:800;cursor:pointer}
+.stepper b{font-size:26px;min-width:92px;text-align:center}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translate(-50%,20px);background:rgba(28,30,42,.85);border:1px solid var(--stroke);backdrop-filter:blur(20px);padding:11px 20px;border-radius:999px;font-weight:700;font-size:14.5px;opacity:0;pointer-events:none;transition:.3s;z-index:50;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 </style><script>
@@ -113,10 +131,19 @@ document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){
 <div class="lbl">Streaming services</div><div class="chips" id="svcChips"></div>
 <div class="lbl">Genres</div><div class="chips" id="genreChips"></div>
 <div class="lbl">Minimum rating</div><div class="chips" id="rateChips"></div>
+<div class="lbl">⏱ I only have…</div><div class="chips" id="timeChips"></div>
+<div class="lbl">🎭 Tonight's mood</div><div class="chips" id="moodChips"></div>
+<div class="lbl">⏳ Leaving soon</div><div class="chips" id="leaveChips"></div>
 </div><button class="cta" id="startBtn">Start swiping →</button></section>
 
 <section class="screen" id="scrDeck">
 <button type="button" class="bracket-cta" id="bracketBtn">🏆 Can't decide? Tonight's Champion<small>8 movies enter · tap winners · 1 pick in ~60 seconds — no account, free</small></button>
+<div class="modes">
+<button type="button" class="mode-btn" id="modeGroup">👨‍👩‍👧‍👦 Group Poll · 6+</button>
+<button type="button" class="mode-btn" id="modeBollywood">🇮🇳 Bollywood Night</button>
+<button type="button" class="mode-btn" id="modeLeaving">⏳ Leaving Soon</button>
+<button type="button" class="mode-btn" id="modeMood">🎭 Mood &amp; Time</button>
+</div>
 <div id="deck"></div>
 <div class="actions">
 <div class="abtn-wrap"><button type="button" class="abtn" id="btnNope" title="Pass">✕</button><small>PASS</small></div>
@@ -137,12 +164,25 @@ document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){
 <div class="vs-wrap" id="vsWrap"></div>
 <div class="btnrow" style="margin-top:14px"><button type="button" class="gbtn" id="bracketQuit">← Back</button><button type="button" class="gbtn" id="bracketRestart">↻ New bracket</button></div>
 </section>
+
+<section class="screen" id="scrPoll">
+<h1 style="font-size:29px;margin-top:8px">👨‍👩‍👧‍👦 Group Poll</h1>
+<p class="sub" id="pollSub" style="margin-bottom:8px">For 6+ people: pass the phone, everyone taps their favorite. Most votes wins — no unanimous swipe needed.</p>
+<div id="pollSetup">
+<div class="lbl" style="text-align:center">How many people?</div>
+<div class="stepper"><button type="button" id="pollMinus">−</button><b id="pollCount">6 people</b><button type="button" id="pollPlus">+</button></div>
+<button type="button" class="cta" id="pollStart" style="width:100%">Start voting →</button>
+</div>
+<div class="round-lbl" id="pollLbl"></div>
+<div class="poll-grid" id="pollGrid"></div>
+<div class="btnrow" style="margin-top:12px"><button type="button" class="gbtn" id="pollQuit">← Back</button><button type="button" class="gbtn" id="pollRestart">↻ New poll</button></div>
+</section>
 </div>
 <div class="toast" id="toast"></div>
 <script>
 (()=>{
 const SERVICES={netflix:"Netflix",prime:"Prime Video",disney:"Disney+",hulu:"Hulu",max:"Max",apple:"Apple TV+",paramount:"Paramount+",peacock:"Peacock"};
-const GENRES=["Action","Comedy","Drama","Sci-Fi","Thriller","Horror","Animation","Romance","Crime","Adventure","Fantasy","Family"];
+const GENRES=["Action","Comedy","Drama","Sci-Fi","Thriller","Horror","Animation","Romance","Crime","Adventure","Fantasy","Family","Bollywood"];
 // Curated catalog — US streaming availability is approximate and changes often.
 const M=[
 ["Dune: Part Two",2024,8.2,"Sci-Fi,Adventure","max,netflix","Paul Atreides unites with the Fremen and wages war on House Harkonnen while wrestling with the fate of the known universe.",28],
@@ -266,8 +306,62 @@ const M=[
 ["The Instigators",2024,6.2,"Comedy,Crime,Action","apple","Two robbers must go on the run with the help of one of their therapists after a robbery goes wrong.",200],
 ["Wolfs",2024,6.5,"Thriller,Comedy,Crime","apple","Two professional fixers who prefer to work alone are forced to work together to cover up a high-profile crime.",215],
 ["Fly Me to the Moon",2024,6.6,"Romance,Comedy,Drama","apple","Marketing maven Kelly Jones is hired to fix NASA's public image as Apollo 11 prepares to launch, and sparks fly with launch director Cole Davis.",210],
+,
+["3 Idiots",2009,8.4,"Bollywood,Comedy,Drama","prime,netflix","Two friends search for their long-lost college buddy while remembering how he taught them to chase excellence, not marks.",200],
+["Dangal",2016,8.3,"Bollywood,Drama,Family","netflix,disney","Former wrestler Mahavir Singh Phogat trains his daughters Geeta and Babita to become world-class wrestlers against every odd.",30],
+["Lagaan",2001,8.1,"Bollywood,Drama,Adventure","netflix","Villagers in colonial India challenge their British rulers to a cricket match to escape crushing taxes.",35],
+["Dilwale Dulhania Le Jayenge",1995,8.0,"Bollywood,Romance,Drama","prime","Raj and Simran fall in love on a Europe trip, but Simran's father has already promised her hand to someone else.",340],
+["Zindagi Na Milegi Dobara",2011,8.2,"Bollywood,Comedy,Drama","netflix","Three friends take a bachelor road trip through Spain and confront the fears holding their lives back.",25],
+["Yeh Jawaani Hai Deewani",2013,7.2,"Bollywood,Romance,Comedy","netflix","A studious girl joins a trekking trip and falls for a charming drifter who dreams of seeing the world.",320],
+["Andhadhun",2018,8.2,"Bollywood,Thriller,Crime","netflix","A blind pianist unwittingly becomes entangled in a murder he may or may not have witnessed.",215],
+["Gully Boy",2019,7.9,"Bollywood,Drama","prime","A street rapper from Mumbai's slums fights his way to the top with rhymes drawn from his own life.",260],
+["PK",2014,8.1,"Bollywood,Comedy,Drama","netflix","An alien stranded on Earth questions every human custom — especially religion — while searching for his lost remote.",45],
+["Queen",2013,8.1,"Bollywood,Comedy,Drama","netflix","Dumped before her wedding, Rani takes her honeymoon to Paris and Amsterdam alone and discovers herself.",330],
+["Rang De Basanti",2006,8.1,"Bollywood,Drama","netflix","College friends cast in a film about freedom fighters awaken to injustice in modern India.",20],
+["Taare Zameen Par",2007,8.3,"Bollywood,Drama,Family","netflix","A dyslexic boy is written off as lazy until a new art teacher sees the artist inside him.",210],
+["Chak De! India",2007,8.1,"Bollywood,Drama,Family","prime","A disgraced hockey captain coaches India's women's team to prove himself and unite a fractured squad.",130],
+["Dil Chahta Hai",2001,8.1,"Bollywood,Comedy,Drama","netflix","Three inseparable friends drift apart as love, work and pride pull them in different directions.",200],
+["Kabhi Khushi Kabhie Gham",2001,7.4,"Bollywood,Drama,Romance,Family","netflix,prime","A wealthy family's eldest son is disowned for marrying beneath him; years later his brother sets out to reunite them.",345],
+["Bajrangi Bhaijaan",2015,8.1,"Bollywood,Drama,Adventure,Family","prime,disney","A devoted man escorts a mute Pakistani girl across the border to reunite her with her family.",35],
+["Padmaavat",2018,7.0,"Bollywood,Drama,Romance","prime","Queen Padmavati's beauty draws the obsessive Sultan Alauddin Khilji to besiege her kingdom.",0],
+["Kahaani",2012,8.1,"Bollywood,Thriller,Crime","prime","A pregnant woman arrives in Kolkata searching for her missing husband, but nobody admits he exists.",270],
+["Barfi!",2012,8.1,"Bollywood,Comedy,Romance,Drama","netflix","A deaf-mute charmer, an autistic girl and a heartbroken ex form a tender love triangle in Darjeeling.",150],
+["Jawan",2023,7.0,"Bollywood,Action,Thriller","netflix","A jailer hijacks a Mumbai metro with a gang of women to expose corruption — and settle a personal score.",0],
+["Pathaan",2023,5.9,"Bollywood,Action,Thriller","prime","An exiled RAW agent races to stop a mercenary's attack on India.",215],
+["Animal",2023,6.1,"Bollywood,Action,Crime,Drama","netflix","A son's obsessive love for his distant father spirals into brutal violence.",350],
+["12th Fail",2023,8.7,"Bollywood,Drama","hulu,disney","A boy from a poor village restarts his life after failing his exams and aims for India's toughest civil service exam.",40],
+["RRR",2022,7.8,"Bollywood,Action,Drama,Adventure","netflix","Two legendary revolutionaries forge an explosive friendship in 1920s India. (Telugu epic, Hindi dub widely available.)",20],
+["Baahubali 2: The Conclusion",2017,8.2,"Bollywood,Action,Drama,Fantasy","netflix","Mahendra Baahubali learns the truth about his father's murder and rises to reclaim his kingdom.",45],
 ["Ted Lasso: The Movie",2024,0,"Comedy","apple","Placeholder removed.",0]
 ].filter(m=>m[2]>0 && m[0]!=="The Superbad");
+
+// ---- Catalog enrichment: runtime (approx minutes), mood tags, leaving-soon ----
+// Curated/approximate like availability; defaults estimated from genre.
+const RUNTIME={"Dune: Part Two":166,"Oppenheimer":180,"Spider-Man: Across the Spider-Verse":140,"The Batman":176,"Top Gun: Maverick":130,"Everything Everywhere All at Once":139,"John Wick: Chapter 4":169,"Barbie":114,"Guardians of the Galaxy Vol. 3":150,"The Super Mario Bros. Movie":92,"Interstellar":169,"Inception":148,"The Dark Knight":152,"Pulp Fiction":154,"Forrest Gump":142,"The Shawshank Redemption":142,"Avengers: Endgame":181,"Spider-Man: No Way Home":148,"Parasite":132,"Joker":122,"Coco":105,"Toy Story 4":100,"Inside Out 2":97,"Deadpool & Wolverine":128,"Inside Out":95,"Moana":107,"The Lion King":88,"Finding Nemo":100,"Shrek":90,"Kung Fu Panda 4":94,"Despicable Me 4":94,"Wonka":116,"The Wild Robot":102,"Get Out":104,"A Quiet Place":90,"It":135,"The Conjuring":112,"Us":116,"Nope":130,"Scream VI":123,"Talk to Me":95,"Godzilla Minus One":124,"Poor Things":141,"The Holdovers":133,"Past Lives":106,"La La Land":128,"Titanic":194,"The Notebook":123,"Crazy Rich Asians":120,"Anyone But You":103,"Superbad":113,"Step Brothers":98,"The Hangover":100,"21 Jump Street":109,"Deadpool":108,"Free Guy":115,"The Lost City":112,"Glass Onion":139,"Knives Out":130,"The Menu":106,"Bullet Train":127,"The Fall Guy":126,"Civil War":109,"Furiosa: A Mad Max Saga":148,"Kingdom of the Planet of the Apes":145,"Alien: Romulus":119,"The Substance":141,"Wicked":160,"Moana 2":100,"Sonic the Hedgehog 3":110,"Mufasa: The Lion King":118,"Anora":139,"The Brutalist":215,"A Complete Unknown":141,"Conclave":120,"Dune":155,"Blade Runner 2049":164,"Mad Max: Fury Road":120,"The Matrix":136,"Arrival":116,"Ex Machina":108,"Whiplash":107,"The Social Network":120,"Moneyball":133,"The Wolf of Wall Street":180,"Goodfellas":145,"The Godfather":175,"Se7en":127,"Gone Girl":149,"Shutter Island":138,"The Silence of the Lambs":118,"Heat":170,"Casino Royale":144,"Mission: Impossible – Fallout":147,"Skyfall":143,"The Bourne Identity":119,"Die Hard":132,"The Terminator":107,"Aliens":137,"Jurassic Park":127,"Jaws":124,"E.T. the Extra-Terrestrial":115,"Back to the Future":116,"Ghostbusters":105,"The Princess Bride":98,"Harry Potter and the Sorcerer's Stone":152,"The Lord of the Rings: The Fellowship of the Ring":178,"The Hobbit: An Unexpected Journey":169,"Avatar: The Way of Water":192,"Black Panther":134,"Iron Man":126,"Thor: Ragnarok":130,"Doctor Strange":115,"Coda":111,"Killers of the Flower Moon":206,"Napoleon":158,"Argylle":139,"The Instigators":101,"Wolfs":108,"Fly Me to the Moon":132,
+"3 Idiots":170,"Dangal":161,"Lagaan":224,"Dilwale Dulhania Le Jayenge":189,"Zindagi Na Milegi Dobara":155,"Yeh Jawaani Hai Deewani":159,"Andhadhun":139,"Gully Boy":153,"PK":153,"Queen":146,"Rang De Basanti":167,"Taare Zameen Par":165,"Chak De! India":153,"Dil Chahta Hai":185,"Kabhi Khushi Kabhie Gham":210,"Bajrangi Bhaijaan":163,"Padmaavat":164,"Kahaani":122,"Barfi!":151,"Jawan":169,"Pathaan":146,"Animal":201,"12th Fail":147,"RRR":182,"Baahubali 2: The Conclusion":167};
+const LEAVING={"The Dark Knight":3,"Inception":5,"Shrek":2,"The Hangover":6,"La La Land":4,"Get Out":7,"Whiplash":9,"Superbad":3,"The Matrix":11,"Forrest Gump":8,"Deadpool":5,"Knives Out":12,"Parasite":6,"Joker":10,"Moana":14,"Titanic":4,"Se7en":7,"Heat":9,"Queen":6,"3 Idiots":13,"Zindagi Na Milegi Dobara":5,"The Notebook":3,"Step Brothers":8,"Goodfellas":10};
+const MOODS=[["any","✨ Any vibe"],["light","😴 Tired / light"],["hype","🔥 Hype"],["cry","😢 Make me cry"],["laugh","😂 Laugh"],["thrill","😱 Thrill me"],["feelgood","❤️ Feel-good"]];
+function runtimeOf(m){
+ if(RUNTIME[m[0]])return RUNTIME[m[0]];
+ const g=m[3];
+ if(g.includes("Animation"))return 98; if(g.includes("Horror"))return 102;
+ if(g.includes("Comedy"))return 108; if(g.includes("Romance"))return 116;
+ if(g.includes("Action"))return 128; if(g.includes("Sci-Fi"))return 134;
+ return 122;
+}
+function fmtRuntime(min){return min>=60?Math.floor(min/60)+"h "+String(min%60).padStart(2,"0")+"m":min+"m"}
+function moodsOf(m){
+ const g=m[3].split(","),out=new Set();
+ if(g.includes("Comedy")){out.add("laugh");out.add("light")}
+ if(g.includes("Family")||g.includes("Animation")){out.add("light");out.add("feelgood")}
+ if(g.includes("Romance")){out.add("feelgood");if(m[2]>=7.8)out.add("cry")}
+ if(g.includes("Drama")&&m[2]>=7.9)out.add("cry");
+ if(g.includes("Horror")||g.includes("Thriller"))out.add("thrill");
+ if((g.includes("Action")||g.includes("Adventure"))&&m[2]>=7.4)out.add("hype");
+ if(g.includes("Bollywood")&&(g.includes("Drama")||g.includes("Family")))out.add("feelgood");
+ return out;
+}
+function leavingOf(m){return LEAVING[m[0]]||0}
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem("ms_"+k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("ms_"+k,JSON.stringify(v))}catch(e){}},clear(){try{["prefs","swiped","saved"].forEach(k=>localStorage.removeItem("ms_"+k))}catch(e){}}};
 function showError(msg){
@@ -289,22 +383,34 @@ if(!Array.isArray(saved))saved=[];
 saved=saved.filter(i=>Number.isInteger(i)&&M[i]);
 let selSvc=new Set((prefs?prefs.svc:["netflix","prime","disney"]).filter(s=>SERVICES[s])),
     selGenre=new Set((prefs&&Array.isArray(prefs.genres)?prefs.genres:[]).filter(g=>GENRES.includes(g))),
-    selRate=(prefs&&typeof prefs.rate==="number")?prefs.rate:0;
+    selRate=(prefs&&typeof prefs.rate==="number")?prefs.rate:0,
+    selTime=(prefs&&typeof prefs.time==="number")?prefs.time:0,
+    selMood=(prefs&&MOODS.some(([v])=>v===prefs.mood))?prefs.mood:"any",
+    selLeaving=!!(prefs&&prefs.leaving);
 let deck=[], topCard=null, animating=false;
 function chips(el,items,sel,fn){el.innerHTML="";items.forEach(([v,label])=>{const c=document.createElement("div");c.className="chip"+(sel.has(v)?" sel":"");c.textContent=label;c.onclick=()=>{fn(v);chips(el,items,sel,fn)};el.appendChild(c)})}
 function renderChips(){
  chips($("#svcChips"),Object.entries(SERVICES),selSvc,v=>selSvc.has(v)?selSvc.delete(v):selSvc.add(v));
  chips($("#genreChips"),GENRES.map(g=>[g,g]),selGenre,v=>selGenre.has(v)?selGenre.delete(v):selGenre.add(v));
  const r=$("#rateChips");r.innerHTML="";[[0,"Any"],[6.5,"6.5+"],[7,"7.0+"],[7.5,"7.5+"],[8,"8.0+"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="chip"+(selRate===v?" sel":"");c.textContent=l;c.onclick=()=>{selRate=v;renderChips()};r.appendChild(c)});
+ const tc=$("#timeChips");tc.innerHTML="";[[0,"Any length"],[90,"≤ 90 min"],[120,"≤ 2 hours"],[150,"≤ 2.5 hours"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="chip"+(selTime===v?" sel":"");c.textContent=l;c.onclick=()=>{selTime=v;renderChips()};tc.appendChild(c)});
+ const mc=$("#moodChips");mc.innerHTML="";MOODS.forEach(([v,l])=>{const c=document.createElement("div");c.className="chip"+(selMood===v?" sel":"");c.textContent=l;c.onclick=()=>{selMood=v;renderChips()};mc.appendChild(c)});
+ const lc=$("#leaveChips");lc.innerHTML="";[[false,"Off"],[true,"⏳ Leaving soon first"]].forEach(([v,l])=>{const c=document.createElement("div");c.className="chip"+(selLeaving===v?" sel":"");c.textContent=l;c.onclick=()=>{selLeaving=v;renderChips()};lc.appendChild(c)});
 }
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));$(id).classList.add("on");$("#listCount").textContent=saved.length?"("+saved.length+")":""}
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),1600)}
 function buildDeck(){
  deck=M.map((m,i)=>({m,i})).filter(({m,i})=>!swiped[i] && m[2]>=selRate
    && (selSvc.size===0||m[4].split(",").some(s=>selSvc.has(s)))
-   && (selGenre.size===0||m[3].split(",").some(g=>selGenre.has(g))));
- // shuffle, best rated slightly favored
+   && (selGenre.size===0||m[3].split(",").some(g=>selGenre.has(g)))
+   && (selTime===0||runtimeOf(m)<=selTime)
+   && (selMood==="any"||moodsOf(m).has(selMood)));
  deck.sort(()=>Math.random()-.5);
+ if(selLeaving){ // urgency first: soonest-leaving on top, rest shuffled behind
+  const soon=deck.filter(({m})=>leavingOf(m)).sort((a,b)=>leavingOf(a.m)-leavingOf(b.m));
+  const rest=deck.filter(({m})=>!leavingOf(m));
+  deck=soon.concat(rest);
+ }
  renderDeck();
 }
 function posterHTML(m){
@@ -319,7 +425,7 @@ function cardHTML({m}){
  const gens=m[3].split(",").map(g=>`<span class="pill">${g}</span>`).join("");
  return `<div class="inner">
  <div class="face">${posterHTML(m)}
-  <div class="meta"><h2>${m[0]}</h2><div class="row"><span class="pill star">★ ${m[2].toFixed(1)}</span><span class="pill">${m[1]}</span>${gens}</div>
+  <div class="meta"><h2>${m[0]}</h2><div class="row"><span class="pill star">★ ${m[2].toFixed(1)}</span><span class="pill">${m[1]}</span><span class="pill">⏱ ${fmtRuntime(runtimeOf(m))}</span>${leavingOf(m)?`<span class="pill leave">⏳ Leaves in ${leavingOf(m)}d</span>`:""}${gens}</div>
   <div class="row" style="margin-top:8px">${svcs}</div><div class="tap">Tap card for description · swipe → save · ← pass · ↑ seen</div></div></div>
  <div class="face back"><h2>${m[0]}</h2>
   <div class="row"><span class="pill star">★ ${m[2].toFixed(1)}</span><span class="pill">${m[1]}</span>${gens}</div>
@@ -448,7 +554,7 @@ function renderList(){
  });
 }
 $("#startBtn").onclick=()=>{
- prefs={svc:[...selSvc],genres:[...selGenre],rate:selRate};store.set("prefs",prefs);
+ prefs={svc:[...selSvc],genres:[...selGenre],rate:selRate,time:selTime,mood:selMood,leaving:selLeaving};store.set("prefs",prefs);
  buildDeck();show("#scrDeck");
 };
 $("#btnLike").onclick=()=>decide("like");
@@ -540,6 +646,77 @@ $("#bracketBtn").onclick=startBracket;
 $("#bracketBtnList").onclick=startBracket;
 $("#bracketRestart").onclick=startBracket;
 $("#bracketQuit").onclick=()=>{if(!deck.length)buildDeck();show("#scrDeck")};
+
+// ---- Modes row ----
+function savePrefs(){prefs={svc:[...selSvc],genres:[...selGenre],rate:selRate,time:selTime,mood:selMood,leaving:selLeaving};store.set("prefs",prefs)}
+$("#modeBollywood").onclick=()=>{
+ selGenre=new Set(["Bollywood"]);savePrefs();buildDeck();show("#scrDeck");
+ toast("🇮🇳 Bollywood Night — swipe away");
+};
+$("#modeLeaving").onclick=()=>{
+ selLeaving=true;savePrefs();buildDeck();show("#scrDeck");
+ toast("⏳ Leaving soon first (approx.)");
+};
+$("#modeMood").onclick=()=>{renderChips();show("#scrOnboard")};
+// ---- Group Poll: pass-the-phone voting for 6+ (no unanimous swipe) ----
+let poll={people:6,voter:0,candidates:[],votes:{}};
+function pollCandidates(){
+ const pool=bracketPool(),out=[];
+ for(const i of pool){if(out.length<6)out.push(i)}
+ return out;
+}
+function openPoll(){
+ poll={people:6,voter:0,candidates:[],votes:{}};
+ $("#pollSetup").style.display="";$("#pollGrid").innerHTML="";$("#pollLbl").textContent="";
+ $("#pollCount").textContent=poll.people+" people";
+ show("#scrPoll");
+}
+function renderPollVote(){
+ $("#pollLbl").textContent=`🗳️ Player ${poll.voter+1} of ${poll.people} — tap your favorite`;
+ const grid=$("#pollGrid");grid.innerHTML="";
+ poll.candidates.forEach(i=>{
+  const m=M[i],b=document.createElement("button");b.type="button";b.className="poll-opt";
+  b.innerHTML=`<div class="thumb" style="background:linear-gradient(150deg,hsl(${m[6]},72%,42%),hsl(${(m[6]+70)%360},75%,18%))">${m[0].split(" ").filter(w=>/[A-Za-z0-9]/.test(w[0])).slice(0,2).map(w=>w[0]).join("")}</div>
+  <div><h3>${m[0]}</h3><small>★ ${m[2].toFixed(1)} · ${m[1]} · ⏱ ${fmtRuntime(runtimeOf(m))} · ${m[4].split(",").map(x=>SERVICES[x]).join(" · ")}</small></div>`;
+  b.onclick=()=>{
+   poll.votes[i]=(poll.votes[i]||0)+1;poll.voter++;
+   if(poll.voter<poll.people)renderPollVote();else renderPollResults();
+  };
+  grid.appendChild(b);
+ });
+}
+function renderPollResults(){
+ const ranked=poll.candidates.slice().sort((a,b)=>(poll.votes[b]||0)-(poll.votes[a]||0));
+ const topVotes=poll.votes[ranked[0]]||0;
+ const tied=ranked.filter(i=>(poll.votes[i]||0)===topVotes);
+ $("#pollLbl").textContent=tied.length>1?"🤝 Tie at the top — sudden death! Tap the winner":"🏆 Group winner";
+ const grid=$("#pollGrid");grid.innerHTML="";
+ ranked.forEach(i=>{
+  const m=M[i],v=poll.votes[i]||0;
+  const d=document.createElement(tied.length>1&&v===topVotes?"button":"div");
+  if(d.tagName==="BUTTON"){d.type="button";d.onclick=()=>{poll.votes[i]++;renderPollResults()}}
+  d.className="poll-opt";
+  d.innerHTML=`<div class="thumb" style="background:linear-gradient(150deg,hsl(${m[6]},72%,42%),hsl(${(m[6]+70)%360},75%,18%))">${m[0].split(" ").filter(w=>/[A-Za-z0-9]/.test(w[0])).slice(0,2).map(w=>w[0]).join("")}</div>
+  <div style="flex:1"><h3>${v===topVotes?"🏆 ":""}${m[0]}</h3><small>${v} vote${v===1?"":"s"} · ★ ${m[2].toFixed(1)} · ${m[4].split(",").map(x=>SERVICES[x]).join(" · ")}</small>
+  <div class="bar"><i style="width:${poll.people?Math.round(v/poll.people*100):0}%"></i></div></div>`;
+  grid.appendChild(d);
+ });
+ if(tied.length===1){
+  const w=ranked[0],b=document.createElement("button");b.type="button";b.className="cta";
+  b.textContent=saved.includes(w)?"♥ Winner is in My List":"♥ Save winner to My List";
+  b.onclick=()=>{if(!saved.includes(w)){saved.push(w);store.set("saved",saved);toast("♥ Saved to My List")}renderPollResults()};
+  grid.appendChild(b);
+ }
+}
+$("#modeGroup").onclick=openPoll;
+$("#pollMinus").onclick=()=>{poll.people=Math.max(2,poll.people-1);$("#pollCount").textContent=poll.people+" people"};
+$("#pollPlus").onclick=()=>{poll.people=Math.min(12,poll.people+1);$("#pollCount").textContent=poll.people+" people"};
+$("#pollStart").onclick=()=>{
+ poll.candidates=pollCandidates();poll.votes={};poll.voter=0;
+ $("#pollSetup").style.display="none";renderPollVote();
+};
+$("#pollRestart").onclick=openPoll;
+$("#pollQuit").onclick=()=>{if(!deck.length)buildDeck();show("#scrDeck")};
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("keydown",e=>{
  if(!$("#scrDeck").classList.contains("on"))return;
@@ -553,7 +730,7 @@ try{
 }catch(e){
  // Corrupt saved state or unexpected error: clear it and start fresh on onboarding.
  store.clear();prefs=null;swiped={};saved=[];
- selSvc=new Set(["netflix","prime","disney"]);selGenre=new Set();selRate=0;
+ selSvc=new Set(["netflix","prime","disney"]);selGenre=new Set();selRate=0;selTime=0;selMood="any";selLeaving=false;
  try{renderChips()}catch(_){}
  show("#scrOnboard");
 }
